@@ -72,6 +72,17 @@ const cfg = { wa, wc: CONTACT.wechat };
       var t = T[L] || T.en;
       root.querySelectorAll('[data-t]').forEach(function (el) { var k = el.getAttribute('data-t'); if (t[k]) el.textContent = t[k]; });
       if (L === 'zh') document.documentElement.lang = 'zh';
+      // 电子名片的二维码可以带参数：?wa=号码 &wc=微信号（和官网默认不同的人）。微信号不同时不显示默认的微信二维码图片，只显示微信号
+      var qs = new URLSearchParams(location.search);
+      var pWa = (qs.get('wa') || '').replace(/\D/g, ''), pWc = (qs.get('wc') || '').trim();
+      if (pWa) c.wa = 'https://wa.me/' + pWa;
+      if (pWc && pWc !== c.wc) {
+        c.wc = pWc;
+        root.querySelectorAll('.id').forEach(function (el) { el.textContent = pWc; });
+        root.querySelectorAll('.alt b').forEach(function (el) { el.textContent = pWc; });
+        var q = root.querySelector('.qr'); if (q) { q.remove(); var p2 = root.querySelector('[data-view="wc"] p'); if (p2) p2.textContent = t.wcP2 || 'Search our WeChat ID and add us.'; }
+      }
+      if (pWa) { var bs = root.querySelector('.brand small'); if (bs) bs.textContent = '+' + pWa; }
       var waUrl = c.wa + '?text=' + encodeURIComponent(t.hello);
       var inWeChat = /MicroMessenger/i.test(navigator.userAgent);
       root.querySelector('[data-view="' + (inWeChat ? 'wc' : 'wa') + '"]').hidden = false;
