@@ -43,12 +43,19 @@ export function seriesSheetOf(p, lang) {
   return typeof h === 'string' ? h : (h[lang] || h.en || '');
 }
 
+// 关联产品里自建配件的 HTML 参数（产品页弹窗里用 iframe 显示）
+export function relatedHtmlsOf(p, lang) {
+  return ((p && p.related && Array.isArray(p.related.items)) ? p.related.items : [])
+    .map((x) => (x && x.html ? (typeof x.html === 'string' ? x.html : (x.html[lang] || x.html.en || '')) : ''))
+    .filter(Boolean);
+}
+
 // 某个产品在某种语言下的 HTML 片段原文（和产品页取法一致）：详情里的片段 + 原样显示的 HTML 内容
 export function detailHtmlsOf(p, lang) {
   return [...(Array.isArray(p.templateDetail) ? p.templateDetail : [])
     .filter((x) => !x.img && x.html)
     .map((x) => (typeof x.html === 'string' ? x.html : (x.html[lang] || x.html.en || '')))
-    .filter(Boolean), ...rawTplHtmlsOf(p, lang), ...(seriesSheetOf(p, lang) ? [seriesSheetOf(p, lang)] : [])];
+    .filter(Boolean), ...rawTplHtmlsOf(p, lang), ...(seriesSheetOf(p, lang) ? [seriesSheetOf(p, lang)] : []), ...relatedHtmlsOf(p, lang)];
 }
 
 // 全站所有不重复的片段文件：[{ hash, doc }]

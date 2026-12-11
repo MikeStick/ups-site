@@ -232,6 +232,21 @@ async function main() {
     if (p.series && p.series.sheet && p.series.sheet.html && typeof p.series.sheet.html === 'object') {
       p.series.sheet.html = Object.fromEntries(await Promise.all(Object.entries(p.series.sheet.html).map(async ([k, v]) => [k, await localizeHtml(v, htmlImgCache, htmlImgCounters)])));
     }
+    // 关联产品（CRM 模板 → 关联产品）：自建配件的图片下载到本地（和模板图片共用缓存），HTML 里的图片同样换成网站地址。
+    // 已有产品只有 slug，产品页按 slug 找到已发布的产品显示成卡片
+    if (p.related && typeof p.related === 'object') {
+      const items = [];
+      for (const x of Array.isArray(p.related.items) ? p.related.items : []) {
+        if (!x || !x.name) continue;
+        const imgs = [];
+        for (const url of Array.isArray(x.images) ? x.images : []) { const saved = await saveTemplateImage(url); if (saved) imgs.push(saved); }
+        const html = x.html && typeof x.html === 'object'
+          ? Object.fromEntries(await Promise.all(Object.entries(x.html).map(async ([k, v]) => [k, await localizeHtml(v, htmlImgCache, htmlImgCounters)]))) : null;
+        items.push({ name: x.name, images: imgs, ...(html ? { html } : {}) });
+      }
+      const slugs = (Array.isArray(p.related.products) ? p.related.products : []).filter((x) => typeof x === 'string' && /^[a-z0-9-]+$/.test(x));
+      if (slugs.length || items.length) p.related = { products: slugs, items }; else delete p.related;
+    }
     // 多语言原版彩页（HTML / PDF）：原样下载到 /media/<slug>/，产品页按页面语言嵌入显示
     if (p.brochures && typeof p.brochures === 'object') {
       const br = {};

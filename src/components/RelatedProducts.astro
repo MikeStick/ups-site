@@ -1,0 +1,130 @@
+---
+// 产品详情页底部的"Related products"：CRM 模板管理 → 关联产品。
+// 已有产品（按 slug 找已发布的产品）显示成卡片，点击进入它的详情页；
+// 自建配件也显示成卡片，点开后在弹窗里看大图和 HTML 参数，不跳转。没有关联内容时整个区不显示。
+import products from '../data/products.json';
+import { term } from '../i18n.mjs';
+import { htmlUrl } from '../lib/detail-html.mjs';
+
+const { p, lang } = Astro.props;
+const T = {
+  en: { h: 'Related products', view: 'View details', close: 'Close', acc: 'Accessory' },
+  es: { h: 'Productos relacionados', view: 'Ver detalles', close: 'Cerrar', acc: 'Accesorio' },
+  ru: { h: 'Сопутствующие товары', view: 'Подробнее', close: 'Закрыть', acc: 'Аксессуар' },
+  ar: { h: 'منتجات ذات صلة', view: 'عرض التفاصيل', close: 'إغلاق', acc: 'ملحق' },
+}[lang] || null;
+const L = T || { h: 'Related products', view: 'View details', close: 'Close', acc: 'Accessory' };
+const rel = p.related || {};
+const prods = (Array.isArray(rel.products) ? rel.products : [])
+  .map((s) => products.find((x) => x.slug === s))
+  .filter((x) => x && x.slug !== p.slug);
+const tr = (o) => (o && typeof o === 'object' ? o[lang] || o.en || '' : String(o || ''));
+const items = (Array.isArray(rel.items) ? rel.items : []).map((x, i) => ({
+  i, name: tr(x.name), images: Array.isArray(x.images) ? x.images : [], html: x.html ? tr(x.html) : '',
+})).filter((x) => x.name);
+const show = prods.length > 0 || items.length > 0;
+---
+{show && (
+  <section class="card related" data-related>
+    <h2>{L.h}</h2>
+    <div class="rel-grid">
+      {prods.map((x) => {
+        const im = x.images && x.images[0];
+        return (
+          <a class="rel-card" href={`/${lang}/p/${x.slug}/`}>
+            <span class="rel-img">{im ? <img src={im.thumb || im.src} alt={x.model} loading="lazy" decoding="async" /> : <span class="rel-noimg" />}</span>
+            <span class="rel-txt"><b>{x.model}</b>{term(x.type, lang) && <small>{term(x.type, lang)}</small>}</span>
+          </a>
+        );
+      })}
+      {items.map((x) => (
+        <button type="button" class="rel-card" data-rel-open={x.i}>
+          <span class="rel-img">{x.images[0] ? <img src={x.images[0].src} alt={x.name} loading="lazy" decoding="async" /> : <span class="rel-noimg" />}</span>
+          <span class="rel-txt"><b>{x.name}</b><small>{L.acc} · {L.view}</small></span>
+        </button>
+      ))}
+    </div>
+    {items.map((x) => (
+      <dialog class="rel-dlg" data-rel-dlg={x.i} aria-label={x.name}>
+        <div class="rel-dlg-head">
+          <h3>{x.name}</h3>
+          <button type="button" class="rel-x" data-rel-close aria-label={L.close}>×</button>
+        </div>
+        <div class="rel-dlg-body">
+          {x.images.length > 0 && (
+            <div class="rel-gal">
+              <img class="rel-big" src={x.images[0].src} alt={x.name} data-rel-big />
+              {x.images.length > 1 && (
+                <div class="rel-thumbs">
+                  {x.images.map((im, k) => <button type="button" class={k === 0 ? 'on' : ''} data-rel-thumb={im.src}><img src={im.src} alt="" loading="lazy" /></button>)}
+                </div>
+              )}
+            </div>
+          )}
+          {x.html && <iframe class="rel-html" title={x.name} sandbox="allow-scripts allow-popups" data-src={htmlUrl(x.html)}></iframe>}
+        </div>
+      </dialog>
+    ))}
+  </section>
+)}
+
+<script is:inline>
+(function () {
+  var root = document.querySelector('[data-related]');
+  if (!root) return;
+  root.addEventListener('click', function (e) {
+    var o = e.target.closest('[data-rel-open]');
+    if (o) {
+      var d = root.querySelector('[data-rel-dlg="' + o.getAttribute('data-rel-open') + '"]');
+      if (!d) return;
+      var f = d.querySelector('iframe[data-src]');
+      if (f && !f.src) f.src = f.getAttribute('data-src'); // 打开时才加载参数
+      if (d.showModal) d.showModal(); else d.setAttribute('open', '');
+      return;
+    }
+    var c = e.target.closest('[data-rel-close]');
+    if (c) { var dd = c.closest('dialog'); if (dd.close) dd.close(); else dd.removeAttribute('open'); return; }
+    var th = e.target.closest('[data-rel-thumb]');
+    if (th) {
+      var dl = th.closest('dialog');
+      dl.querySelector('[data-rel-big]').src = th.getAttribute('data-rel-thumb');
+      dl.querySelectorAll('[data-rel-thumb]').forEach(function (b) { b.classList.toggle('on', b === th); });
+      return;
+    }
+    if (e.target.tagName === 'DIALOG') { if (e.target.close) e.target.close(); } // 点弹窗外面关闭
+  });
+  // 参数 HTML 的高度：片段里的小脚本把高度报上来
+  addEventListener('message', function (e) {
+    var h = e.data && e.data.skeHtmlH; if (!h) return;
+    root.querySelectorAll('.rel-html').forEach(function (f) { if (f.contentWindow === e.source) f.style.height = Math.min(h, 4000) + 'px'; });
+  });
+})();
+</script>
+
+<style>
+  .related { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 22px; min-width: 0; }
+  .related h2 { font-size: 24px; margin: 0 0 14px; }
+  .rel-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 14px; }
+  .rel-card { display: flex; flex-direction: column; text-align: start; padding: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); text-decoration: none; overflow: hidden; cursor: pointer; font: inherit; transition: border-color .15s, box-shadow .15s; }
+  .rel-card:hover { border-color: var(--ink); box-shadow: 0 4px 14px rgba(0,0,0,.06); }
+  .rel-img { display: block; aspect-ratio: 1 / 1; background: #fff; border-bottom: 1px solid var(--line); }
+  .rel-img img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .rel-noimg { display: block; width: 100%; height: 100%; background: var(--bg); }
+  .rel-txt { display: grid; gap: 2px; padding: 10px 12px 12px; }
+  .rel-txt b { font-size: 15px; overflow-wrap: anywhere; }
+  .rel-txt small { font-size: 12.5px; color: var(--muted); }
+  .rel-dlg { width: min(960px, 94vw); max-height: 90vh; overflow: auto; padding: 0; border: 0; border-radius: 14px; background: var(--surface); color: var(--ink); }
+  .rel-dlg::backdrop { background: rgba(0, 0, 0, .55); }
+  .rel-dlg-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 18px; background: var(--surface); border-bottom: 1px solid var(--line); }
+  .rel-dlg-head h3 { margin: 0; font-size: 18px; }
+  .rel-x { border: 0; background: none; font-size: 28px; line-height: 1; cursor: pointer; color: var(--muted); padding: 0 4px; }
+  .rel-x:hover { color: var(--ink); }
+  .rel-dlg-body { padding: 16px 18px 20px; display: grid; gap: 16px; }
+  .rel-gal { display: grid; gap: 10px; }
+  .rel-big { width: 100%; max-height: 62vh; object-fit: contain; background: #fff; border-radius: 10px; }
+  .rel-thumbs { display: flex; gap: 8px; flex-wrap: wrap; }
+  .rel-thumbs button { width: 64px; height: 64px; padding: 2px; border: 2px solid var(--line); border-radius: 8px; background: #fff; cursor: pointer; }
+  .rel-thumbs button.on { border-color: var(--accent); }
+  .rel-thumbs img { width: 100%; height: 100%; object-fit: contain; }
+  .rel-html { width: 100%; height: 400px; border: 0; display: block; background: #fff; }
+</style>

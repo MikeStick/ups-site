@@ -12,6 +12,7 @@ import SeriesHtml from '../../../components/SeriesHtml.astro';
 import { tplHtmlBlocks } from '../../../lib/tpl-html.mjs';
 import { htmlUrl, rawTplHtmlsOf, seriesSheetOf } from '../../../lib/detail-html.mjs';
 import PackingList from '../../../components/PackingList.astro';
+import RelatedProducts from '../../../components/RelatedProducts.astro';
 import { isOffline, isRack, isModular, isIndustrial, isSolarUps, isOnline, isAio, isInverter, isRackBattery, isWallBattery, isFloorBattery, isHvCab, hvModule, isPbReplace, pbModule, isHomeEss, essSpec, essMount, essVolt, isCiEss, ciSpec, battModule, invKind, invKw, invPhase, invBattV, phaseOf, primary, isMini, moduleOf, isLongRun, rackKind, rackUnits, capacityOf, fmtCap, seriesOf } from '../../../lib/category.mjs';
 import { RT, RACK_SPEC_FIELDS } from '../../../lib/rack-i18n.mjs';
 import { MT, MOD_SPEC_FIELDS } from '../../../lib/modular-i18n.mjs';
@@ -526,6 +527,7 @@ const jsonLd = {
     {seriesHtmls.map((tp) => (
       <SeriesHtml html={(tp.html && (tp.html[lang] || tp.html.en)) || ''} model={p.model} lang={lang} />
     ))}
+    <RelatedProducts p={p} lang={lang} />
   </div>
 
   <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
